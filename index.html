@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FinanceOps CFO - Argentina 🇦🇷</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {}
+      }
+    }
+  </script>
+  <style>
+    * {
+      transition: background-color 0.3s, color 0.3s;
+    }
+    .animate-spin-slow {
+      animation: spin 2s linear infinite;
+    }
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body class="bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+  <div id="app"></div>
+
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // Iconos simples
+    const Icon = ({ name, size = 20 }) => {
+      const icons = {
+        moon: '🌙',
+        sun: '☀️',
+        refresh: '🔄',
+        trending_up: '📈',
+        trending_down: '📉',
+        alert: '⚠️',
+        check: '✓',
+        clock: '🕐',
+        download: '⬇️',
+      };
+      return <span style={{ fontSize: size }}>{icons[name] || '•'}</span>;
+    };
+
+    function FinanceOpsApp() {
+      const [darkMode, setDarkMode] = useState(false);
+      const [marketData, setMarketData] = useState(null);
+      const [loading, setLoading] = useState(false);
+      const [lastUpdate, setLastUpdate] = useState(new Date());
+      const [selectedTab, setSelectedTab] = useState('dashboard');
+      const [comparisonData, setComparisonData] = useState([]);
+      const [calcInputs, setCalcInputs] = useState({ principal: 100000, rate: 35, days: 30 });
+
+      const generateMarketData = () => ({
+        timestamp: new Date(),
+        dolarMEP: { value: 980 + Math.random() * 20, change: (Math.random() - 0.5) * 5 },
+        dolarCCL: { value: 995 + Math.random() * 20, change: (Math.random() - 0.5) * 5 },
+        badlar: { value: 36 + Math.random() * 4, change: (Math.random() - 0.5) * 2 },
+        caucion: { value: 37 + Math.random() * 4, change: (Math.random() - 0.5) * 2 },
+        fciMM: { value: 24 + Math.random() * 2, change: (Math.random() - 0.5) * 1 },
+        plazoFijo: { value: 31 + Math.random() * 3, change: (Math.random() - 0.5) * 1.5 },
+        lecap7: { value: 27 + Math.random() * 2, change: (Math.random() - 0.5) * 1 },
+        inflacion: 3.2,
+      });
+
+      useEffect(() => {
+        setMarketData(generateMarketData());
+      }, []);
+
+      useEffect(() => {
+        if (darkMode) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      }, [darkMode]);
+
+      const handleRefresh = async () => {
+        setLoading(true);
+        setTimeout(() => {
+          setMarketData(generateMarketData());
+          setLastUpdate(new Date());
+          setLoading(false);
+        }, 800);
+      };
+
+      const calculateInterest = () => {
+        const { principal, rate, days } = calcInputs;
+        const dailyRate = rate / 365 / 100;
+        const interest = principal * dailyRate * days;
+        const tea = (((1 + dailyRate) ** 365 - 1) * 100).toFixed(2);
+        return {
+          interest: interest.toFixed(2),
+          final: (principal + interest).toFixed(2),
+          tea,
+        };
+      };
+
+      const addComparison = (instrument, rate, days = calcInputs.days) => {
+        const dailyRate = rate / 365 / 100;
+        const interest = calcInputs.principal * dailyRate * days;
+        setComparisonData([
+          ...comparisonData,
+          {
+            id: Date.now(),
+            instrument,
+            rate,
+            days,
+            interest: interest.toFixed(2),
+            final: (calcInputs.principal + interest).toFixed(2),
+          },
+        ]);
+      };
+
+      const deleteComparison = (id) => {
+        setComparisonData(comparisonData.filter(item => item.id !== id));
+      };
+
+      const getRecommendation = () => {
+        if (!marketData) return null;
+        
+        if (marketData.caucion.value > marketData.fciMM.value + 10) {
+          return {
+            type: 'high',
+            emoji: '✅',
+            title: 'Caución en máximos',
+            desc: 'Buena oportunidad para colocar liquidez overnight',
+            action: 'Considerar aumentar posición en caución',
+          };
+        }
+        if (marketData.badlar.value > 38) {
+          return {
+            type: 'medium',
+            emoji: '⚠️',
+            title: 'Tasas atractivas',
+            desc: 'BADLAR en niveles elevados, momento para fijar tasas',
+            action: 'Evaluar plazo fijo a 30 días',
+          };
+        }
+        return {
+          type: 'neutral',
+          emoji: '📊',
+          title: 'Mercado en equilibrio',
+          desc: 'No hay presión inmediata, mercado estable',
+          action: 'Mantener composición actual',
+        };
+      };
+
+      const recommendation = getRecommendation();
+
+      const opportunities = [
+        {
+          name: 'Caución overnight',
+          rate: marketData?.caucion.value || 0,
+          plazo: '1 día',
+          riesgo: 'Muy bajo',
+          liquidez: 'Inmediata',
+          rec: '🟢',
+        },
+        {
+          name: 'FCI Money Market',
+          rate: marketData?.fciMM.value || 0,
+          plazo: 'T+1',
+          riesgo: 'Muy bajo',
+          liquidez: 'Próx. día hábil',
+          rec: '🟡',
+        },
+        {
+          name: 'LECAP 7 días',
+          rate: marketData?.lecap7.value || 0,
+          plazo: '7 días',
+          riesgo: 'Bajo',
+          liquidez: 'Alta',
+          rec: '🟡',
+        },
+        {
+          name: 'Plazo Fijo 30 días',
+          rate: marketData?.plazoFijo.value || 0,
+          plazo: '30 días',
+          riesgo: 'Muy bajo',
+          liquidez: 'Bloqueada',
+          rec: '🟡',
+        },
+      ];
+
+      return (
+        <div className={darkMode ? 'dark' : ''}>
+          {/* HEADER */}
+          <header className="sticky top-0 z-50 border-b border-slate-200 dark:border-slate-700 backdrop-blur-lg bg-white/95 dark:bg-slate-950/95">
+            <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-blue-600 dark:bg-blue-500 flex items-center justify-center text-white font-bold text-lg">
+                  ₶
+                </div>
+                <div>
+                  <h1 className="font-bold text-xl">FinanceOps CFO</h1>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">Argentina 🇦🇷</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-4">
+                <button
+                  onClick={handleRefresh}
+                  disabled={loading}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${
+                    loading ? 'opacity-50' : ''
+                  } bg-blue-600 dark:bg-blue-500 hover:bg-blue-700 dark:hover:bg-blue-600 text-white`}
+                >
+                  <span className={loading ? 'animate-spin-slow' : ''}>🔄</span>
+                  <span className="hidden sm:inline">Actualizar</span>
+                </button>
+
+                <button
+                  onClick={() => setDarkMode(!darkMode)}
+                  className={`p-2 rounded-lg transition-all ${
+                    darkMode
+                      ? 'bg-slate-800 text-yellow-400 hover:bg-slate-700'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {darkMode ? '☀️' : '🌙'}
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* MAIN */}
+          <main className="max-w-7xl mx-auto px-4 py-8">
+            {/* LAST UPDATE */}
+            <div className="flex items-center gap-2 text-sm mb-6 text-slate-600 dark:text-slate-400">
+              <span>🕐</span>
+              <span>Última actualización: {lastUpdate.toLocaleTimeString('es-AR')}</span>
+            </div>
+
+            {/* TABS */}
+            <div className="flex gap-2 mb-8 border-b border-slate-200 dark:border-slate-700 overflow-x-auto">
+              {[
+                { id: 'dashboard', label: '📊 Dashboard' },
+                { id: 'calculator', label: '🧮 Calculadora' },
+                { id: 'tools', label: '🛠️ Herramientas' },
+              ].map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => setSelectedTab(tab.id)}
+                  className={`px-4 py-3 font-medium text-sm whitespace-nowrap transition-all border-b-2 ${
+                    selectedTab === tab.id
+                      ? 'border-blue-600 dark:border-blue-500 text-blue-600 dark:text-blue-400'
+                      : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-300'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* DASHBOARD */}
+            {selectedTab === 'dashboard' && marketData && (
+              <div className="space-y-8">
+                {/* RECOMENDACIÓN */}
+                <div
+                  className={`p-6 rounded-xl border-2 ${
+                    recommendation.type === 'high'
+                      ? 'bg-emerald-50 dark:bg-emerald-900/30 border-emerald-500'
+                      : recommendation.type === 'medium'
+                      ? 'bg-amber-50 dark:bg-amber-900/30 border-amber-500'
+                      : 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700'
+                  }`}
+                >
+                  <div className="flex items-start gap-4">
+                    <span style={{ fontSize: 24 }} className="mt-1">{recommendation.emoji}</span>
+                    <div className="flex-1">
+                      <h3 className="font-bold text-lg mb-1">{recommendation.title}</h3>
+                      <p className="text-sm mb-3 text-slate-700 dark:text-slate-300">
+                        {recommendation.desc}
+                      </p>
+                      <div className="p-3 rounded-lg bg-white/50 dark:bg-slate-900/50 text-sm font-medium">
+                        💡 {recommendation.action}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* METRICS GRID */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  {[
+                    { label: 'Dólar MEP', data: marketData.dolarMEP, symbol: '$' },
+                    { label: 'Dólar CCL', data: marketData.dolarCCL, symbol: '$' },
+                    { label: 'BADLAR', data: marketData.badlar, symbol: '%' },
+                    { label: 'Caución', data: marketData.caucion, symbol: '%' },
+                  ].map((metric, idx) => (
+                    <div
+                      key={idx}
+                      className="p-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+                    >
+                      <p className="text-xs font-medium mb-2 text-slate-600 dark:text-slate-400">
+                        {metric.label}
+                      </p>
+                      <p className="text-2xl font-bold mb-2">{metric.data.value.toFixed(2)}{metric.symbol}</p>
+                      <div
+                        className={`flex items-center gap-1 text-sm font-medium ${
+                          metric.data.change >= 0
+                            ? 'text-green-600 dark:text-green-400'
+                            : 'text-red-600 dark:text-red-400'
+                        }`}
+                      >
+                        <span>{metric.data.change >= 0 ? '📈' : '📉'}</span>
+                        {metric.data.change >= 0 ? '+' : ''}{metric.data.change.toFixed(2)}%
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* TABLE */}
+                <div>
+                  <h2 className="text-xl font-bold mb-4">Oportunidades de Inversión</h2>
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
+                    <table className="w-full text-sm">
+                      <thead className="bg-slate-100 dark:bg-slate-800">
+                        <tr>
+                          <th className="text-left px-4 py-3 font-semibold">Instrumento</th>
+                          <th className="text-center px-4 py-3 font-semibold">Tasa TNA</th>
+                          <th className="text-center px-4 py-3 font-semibold">Plazo</th>
+                          <th className="text-center px-4 py-3 font-semibold">Riesgo</th>
+                          <th className="text-center px-4 py-3 font-semibold">Liquidez</th>
+                          <th className="text-center px-4 py-3 font-semibold">Rec</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {opportunities.map((opp, idx) => (
+                          <tr
+                            key={idx}
+                            onClick={() => {
+                              setSelectedTab('calculator');
+                              setCalcInputs({ ...calcInputs, rate: opp.rate });
+                            }}
+                            className="border-t border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
+                          >
+                            <td className="px-4 py-3 font-medium">{opp.name}</td>
+                            <td className="text-center px-4 py-3 font-bold text-blue-600 dark:text-blue-400">
+                              {opp.rate.toFixed(2)}%
+                            </td>
+                            <td className="text-center px-4 py-3">{opp.plazo}</td>
+                            <td className="text-center px-4 py-3">{opp.riesgo}</td>
+                            <td className="text-center px-4 py-3">{opp.liquidez}</td>
+                            <td className="text-center px-4 py-3 text-lg">{opp.rec}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="mt-3 text-xs text-slate-600 dark:text-slate-400">
+                    💡 Haz click en cualquier instrumento para simular en la calculadora
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* CALCULATOR */}
+            {selectedTab === 'calculator' && (
+              <div className="space-y-8">
+                <div className="grid md:grid-cols-2 gap-8">
+                  {/* INPUTS */}
+                  <div className="p-6 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+                    <h3 className="font-bold text-lg mb-6">Simula tu inversión</h3>
+
+                    <div className="space-y-5">
+                      <div>
+                        <label className="block text-sm font-medium mb-2">Monto inicial ($)</label>
+                        <input
+                          type="number"
+                          value={calcInputs.principal}
+                          onChange={(e) => setCalcInputs({ ...calcInputs, principal: Number(e.target.value) })}
+                          className="w-full px-4 py-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium mb-2">Tasa TNA (%)</label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={calcInputs.rate}
+                          onChange={(e) => setCalcInputs({ ...calcInputs, rate: Number(e.target.value) })}
+                          className="w-full px-4 py-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium mb-2">Días</label>
+                        <input
+                          type="number"
+                          value={calcInputs.days}
+                          onChange={(e) => setCalcInputs({ ...calcInputs, days: Number(e.target.value) })}
+                          className="w-full px-4 py-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      <div className="pt-4 space-y-2">
+                        {marketData && (
+                          <>
+                            <button
+                              onClick={() => addComparison('Caución', marketData.caucion.value)}
+                              className="w-full py-2 px-3 rounded-lg bg-green-600 hover:bg-green-700 text-white text-sm font-medium transition-all"
+                            >
+                              + Comparar con Caución
+                            </button>
+                            <button
+                              onClick={() => addComparison('LECAP 7d', marketData.lecap7.value)}
+                              className="w-full py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-all"
+                            >
+                              + Comparar con LECAP
+                            </button>
+                            <button
+                              onClick={() => addComparison('PF 30d', marketData.plazoFijo.value)}
+                              className="w-full py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium transition-all"
+                            >
+                              + Comparar con Plazo Fijo
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* RESULTS */}
+                  <div className="p-6 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+                    <h3 className="font-bold text-lg mb-6">Resultados</h3>
+
+                    {(() => {
+                      const result = calculateInterest();
+                      return (
+                        <div className="space-y-5">
+                          <div className="p-4 rounded-lg bg-white/50 dark:bg-slate-800/50">
+                            <p className="text-xs font-medium mb-1 text-slate-600 dark:text-slate-400">
+                              Interés generado
+                            </p>
+                            <p className="text-3xl font-bold text-green-600">
+                              ${parseFloat(result.interest).toLocaleString('es-AR')}
+                            </p>
+                          </div>
+
+                          <div className="p-4 rounded-lg bg-white/50 dark:bg-slate-800/50">
+                            <p className="text-xs font-medium mb-1 text-slate-600 dark:text-slate-400">
+                              Monto final
+                            </p>
+                            <p className="text-3xl font-bold text-blue-600">
+                              ${parseFloat(result.final).toLocaleString('es-AR')}
+                            </p>
+                          </div>
+
+                          <div className="p-4 rounded-lg bg-white/50 dark:bg-slate-800/50">
+                            <p className="text-xs font-medium mb-1 text-slate-600 dark:text-slate-400">
+                              TEA equivalente
+                            </p>
+                            <p className="text-3xl font-bold text-amber-600">{result.tea}%</p>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </div>
+
+                {/* COMPARISON */}
+                {comparisonData.length > 0 && (
+                  <div>
+                    <h3 className="text-lg font-bold mb-4">Comparación de Instrumentos</h3>
+                    <div className="rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
+                      <table className="w-full text-sm">
+                        <thead className="bg-slate-100 dark:bg-slate-800">
+                          <tr>
+                            <th className="text-left px-4 py-3 font-semibold">Instrumento</th>
+                            <th className="text-center px-4 py-3 font-semibold">Tasa</th>
+                            <th className="text-center px-4 py-3 font-semibold">Días</th>
+                            <th className="text-right px-4 py-3 font-semibold">Interés</th>
+                            <th className="text-right px-4 py-3 font-semibold">Monto Final</th>
+                            <th className="text-center px-4 py-3 font-semibold">Eliminar</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {comparisonData.map((comp) => (
+                            <tr key={comp.id} className="border-t border-slate-200 dark:border-slate-700">
+                              <td className="px-4 py-3 font-medium">{comp.instrument}</td>
+                              <td className="text-center px-4 py-3">{comp.rate.toFixed(2)}%</td>
+                              <td className="text-center px-4 py-3">{comp.days}</td>
+                              <td className="text-right px-4 py-3 font-bold text-green-600">
+                                ${parseFloat(comp.interest).toLocaleString('es-AR')}
+                              </td>
+                              <td className="text-right px-4 py-3 font-bold text-blue-600">
+                                ${parseFloat(comp.final).toLocaleString('es-AR')}
+                              </td>
+                              <td className="text-center px-4 py-3">
+                                <button
+                                  onClick={() => deleteComparison(comp.id)}
+                                  className="text-red-600 hover:text-red-700 font-bold"
+                                >
+                                  ✕
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TOOLS */}
+            {selectedTab === 'tools' && (
+              <div className="space-y-8">
+                <div className="grid md:grid-cols-2 gap-6">
+                  {/* ANÁLISIS */}
+                  <div className="p-6 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+                    <h3 className="font-bold text-lg mb-4">📊 Análisis Rápido</h3>
+                    {marketData && (
+                      <div className="space-y-3 text-sm">
+                        <div className="flex justify-between">
+                          <span>Spread Caución vs FCI</span>
+                          <span className="font-bold text-green-600">
+                            +{(marketData.caucion.value - marketData.fciMM.value).toFixed(2)}%
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Spread MEP vs CCL</span>
+                          <span className="font-bold">
+                            {(marketData.dolarCCL.value - marketData.dolarMEP.value).toFixed(2)} pesos
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Tasa Real (BADLAR - Inflación)</span>
+                          <span className={`font-bold ${marketData.badlar.value - marketData.inflacion * 12 > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                            {(marketData.badlar.value - marketData.inflacion * 12).toFixed(2)}%
+                          </span>
+                        </div>
+                        <div className="mt-4 p-3 rounded-lg bg-white/50 dark:bg-slate-800/50">
+                          <p className="text-xs font-medium mb-1">💡 Consejo</p>
+                          <p className="text-xs">
+                            {marketData.caucion.value > 35
+                              ? 'Tasas altas. Considera fijar liquidez en plazos cortos.'
+                              : 'Tasas moderadas. Evalúa cobertura en dólares.'}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* RESUMEN */}
+                  <div className="p-6 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+                    <h3 className="font-bold text-lg mb-4">🎯 Resumen para CFO</h3>
+                    {marketData && (
+                      <div className="space-y-3 text-sm">
+                        <div>
+                          <p className="text-xs font-medium mb-1 text-slate-600 dark:text-slate-400">
+                            Mejor instrumento hoy
+                          </p>
+                          <p className="font-bold">
+                            Caución ({marketData.caucion.value.toFixed(2)}% TNA)
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs font-medium mb-1 text-slate-600 dark:text-slate-400">
+                            Estado del dólar
+                          </p>
+                          <p className="font-bold">
+                            {marketData.dolarMEP.change > 2 ? '📈 Presión alcista' : marketData.dolarMEP.change < -2 ? '📉 Presión bajista' : '↔️ Estable'}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs font-medium mb-1 text-slate-600 dark:text-slate-400">
+                            Rentabilidad real
+                          </p>
+                          <p className={`font-bold ${marketData.badlar.value > marketData.inflacion * 12 ? 'text-green-600' : 'text-red-600'}`}>
+                            {marketData.badlar.value > marketData.inflacion * 12 ? '✓ Positiva' : '✗ Negativa'}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* GUÍA */}
+                <div className="p-6 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
+                  <h3 className="font-bold text-lg mb-4">📖 Guía de Instrumentos</h3>
+                  <div className="space-y-4 text-sm">
+                    <div>
+                      <p className="font-semibold mb-1">🏦 Caución bursátil (overnight)</p>
+                      <p className="text-slate-600 dark:text-slate-400">
+                        Máxima tasa, liquidez inmediata, renovación diaria. Ideal para caja operativa.
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-semibold mb-1">💼 Plazo Fijo</p>
+                      <p className="text-slate-600 dark:text-slate-400">
+                        Fijar tasa, liquidez bloqueada. Mejor si tasas están en máximos.
+                      </p>
+                    </div>
+                    <div>
+                      <p className="font-semibold mb-1">📈 Dólar MEP</p>
+                      <p className="text-slate-600 dark:text-slate-400">
+                        Cobertura contra inflación. Spreads con CCL indican oportunidades de arbitraje.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </main>
+
+          {/* FOOTER */}
+          <footer className="border-t border-slate-200 dark:border-slate-700 mt-16 py-8 bg-slate-50 dark:bg-slate-900">
+            <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-4 text-sm">
+              <p className="text-slate-600 dark:text-slate-400">
+                FinanceOps CFO © 2024 | Datos con fines ilustrativos
+              </p>
+              <div className="flex gap-4">
+                <button className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
+                  📧 Contacto
+                </button>
+                <button
+                  onClick={() => {
+                    const reportData = { marketData, lastUpdate, timestamp: new Date() };
+                    const blob = new Blob([JSON.stringify(reportData, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `financeops-report-${new Date().toISOString()}.json`;
+                    a.click();
+                  }}
+                  className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all flex items-center gap-2"
+                >
+                  ⬇️ Descargar
+                </button>
+              </div>
+            </div>
+          </footer>
+        </div>
+      );
+    }
+
+    ReactDOM.render(<FinanceOpsApp />, document.getElementById('app'));
+  </script>
+</body>
+</html>
